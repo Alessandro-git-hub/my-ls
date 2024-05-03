@@ -1,61 +1,56 @@
-#include "file_utils.h"
-#include "list_operation.h"
-#include <dirent.h>
+#include "directory_input_handling.h"
+#include "directory_node_ops.h"
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
 
 int main(int argc, char *argv[]) {
-    int showAllFiles = 0;
-    int sortByModificationTime = 0;
-    char **directories = malloc(argc * sizeof(char *));
-    char **files = malloc(argc * sizeof(char *));
-    int directoryCount = 0;
-    int fileCount = 0;
+    directory_input input_data = init_directory_input();
 
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-a") == 0) {
-            showAllFiles = 1;
-        } else if (strcmp(argv[i], "-t") == 0) {
-            sortByModificationTime = 1;
-        } else if (strcmp(argv[i], "-ta") == 0 || strcmp(argv[i], "-at") == 0) {
-            showAllFiles = 1;
-            sortByModificationTime = 1;
-        } else if (checkIfDirectory(argv[i]) != 0) {
-            directories[directoryCount++] = copyString(argv[i]);
-        } else {
-            files[fileCount++] = copyString(argv[i]);
-        }
-    }
-    sortArray(files, fileCount);
-    if (fileCount > 0) {
-        for (int i = 0; i < fileCount; i++) {
-            printf("%s\n", files[i]);
-            free(files[i]);
-        }  
-    }
-    free(files);
+    int flag_result = process_all_flags(&input_data, argc, argv);
+    int args_result = handle_non_flag_args(&input_data, argc, argv);
 
-    // Handle directories
-    sortArray(directories, directoryCount);
-    if (directoryCount == 0 && fileCount == 0) {
-        directories[directoryCount++] = copyString(".");  
+    if (args_result != 0) {
+        printf("Error: Failed to add element to list.\n");
+        return 1;
     }
 
-    for (int i = 0; i < directoryCount; i++) {
-        if (directoryCount > 1 || fileCount > 0) {
-            printf("%s:\n", directories[i]);
-        }
-        FileNode *dirList = traverseDirectory(directories[i], showAllFiles);
-        FileNode *sortedList = sortByModificationTime ? sortFilesByTime(dirList) : sortFilesByName(dirList);
-        printFileList(sortedList);
-        if (i + 1 < directoryCount) {
+    if (flag_result != 0) {
+        printf("Alert: Unrecognized flag provided. Valid flags include: '-a', '-t', '-at', and '-ta'.\n\n");
+        return 1;
+    }
+
+    sort_criteria criteria = (input_data.time_sort_flag) ? TIME_SORT : FILENAME_SORT;
+
+    input_data.dir_list_head = organize_entries(input_data.dir_list_head, criteria);
+    input_data.file_list_head = organize_entries(input_data.file_list_head, criteria);
+
+    if (input_data.file_list_head != NULL) {
+        display_entries(input_data.file_list_head);
         printf("\n");
-      }
-        freeFileList(sortedList);
-        free(directories[i]); 
     }
-    free(directories);
+
+    release_node_list(input_data.file_list_head);
+
+    if (input_data.dir_list_head == NULL && input_data.file_list_head == NULL) {
+        display_sorted_directory(".", input_data.hidden_flag, criteria);
+    } else {
+        node *current = input_data.dir_list_head;
+
+        while (current != NULL) {
+            if (input_data.dir_list_head != current) {
+                printf("\n");
+            }
+
+            if (input_data.count_dirs > 1 || input_data.count_files > 0) {
+                printf("%s:\n", current->entry_name);
+            }
+
+            display_sorted_directory(current->entry_name, input_data.hidden_flag, criteria);
+
+            current = current->next;
+        }
+    }
+
+    release_node_list(input_data.dir_list_head);
+
     return 0;
 }

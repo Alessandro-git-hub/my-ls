@@ -1,7 +1,7 @@
 CFLAGS = -Wall -Werror -Wextra
 TARGET = my_ls
 OBJ = $(SRC: .c = .o)
-SRC = my_ls.c list_operation.c file_utils.c
+SRC = my_ls.c directory_input_handling.c directory_node_ops.c text_manipulation.c
 
 all : $(TARGET)
 
